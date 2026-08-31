@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-payment-engine:
+    name: Payment Engine — lint + test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/payment-engine
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest pytest-cov pytest-asyncio ruff
+
+      - name: Lint (ruff)
+        run: ruff check app/
+
+      - name: Run tests
+        run: |
+          pytest tests/ \
+            --cov=app \
+            --cov-report=term-missing \
+            --cov-fail-under=70 \
+            -v
+
+  test-crime-engine:
+    name: Crime Engine — lint + test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/crime-engine
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest pytest-cov ruff
+
+      - name: Lint (ruff)
+        run: ruff check app/
+
+      - name: Run tests
+        run: |
+          pytest tests/ \
+            --cov=app/scoring \
+            --cov-report=term-missing \
+            --cov-fail-under=70 \
+            -v
+
+  docker-build-smoke:
+    name: Docker build smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build all service images
+        run: docker-compose build --parallel

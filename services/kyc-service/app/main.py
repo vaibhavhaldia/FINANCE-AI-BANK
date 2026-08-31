@@ -1,11 +1,3 @@
-"""
-FinAI Bank — KYC Service (STUB)
-Module C: KYC Risk Scoring, RBI Reporting, Compliance Layer
-
-Phase 1: /health endpoint only.
-Phase 4: KYC risk score, PSI drift monitoring, RBI exception reports.
-"""
-
 import logging
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
@@ -13,47 +5,58 @@ from typing import AsyncGenerator
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import text
+
+from app.config import settings
+from app.db import AsyncSessionLocal, close_db
 
 logging.basicConfig(
-    level=logging.INFO,
+    level=getattr(logging, settings.log_level.upper(), logging.INFO),
     format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
 )
 logger = logging.getLogger("kyc-service")
 
 
-class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
-    app_env: str = "development"
-    kafka_bootstrap_servers: str = "localhost:9092"
-    database_url: str = "postgresql+asyncpg://finai:finai_secret@localhost:5432/finaibank"
-
-
-settings = Settings()
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator:
-    logger.info("🚀  KYC Service starting (stub) | env=%s", settings.app_env)
+    logger.info("🚀  KYC Service starting | env=%s", settings.app_env)
+    try:
+        async with AsyncSessionLocal() as session:
+            await session.execute(text("SELECT 1"))
+        logger.info("✅  Postgres connected")
+    except Exception as e:
+        logger.critical("❌  Postgres failed: %s", e)
+        raise
     yield
-    logger.info("🛑  KYC Service shut down")
+    await close_db()
+    logger.info("✅  KYC Service shut down cleanly")
 
 
 app = FastAPI(
     title="FinAI Bank — KYC Service",
-    description="KYC risk scoring, RBI exception reporting, PSI drift monitoring",
+    description="VPA risk profiling, aggregates, and RBI STR exception reporting.",
     version="0.1.0",
+    redirect_slashes=False,
     lifespan=lifespan,
 )
 
 Instrumentator().instrument(app).expose(app)
 
+from app.api.profiles import router as profiles_router
+from app.api.reports import router as reports_router
+
+app.include_router(profiles_router, prefix="/api/v1/kyc", tags=["kyc"])
+app.include_router(reports_router, prefix="/api/v1/kyc", tags=["reports"])
+
 
 @app.get("/health", tags=["ops"])
-async def health():
-    return JSONResponse(content={
-        "service": "kyc-service",
-        "version": "0.1.0",
-        "status": "ok",
-        "note": "Stub — full KYC engine wired in Phase 4",
-    })
+async def health() -> JSONResponse:
+    checks = {"service": "kyc-service", "env": settings.app_env, "postgres": False}
+    try:
+        async with AsyncSessionLocal() as session:
+            await session.execute(text("SELECT 1"))
+        checks["postgres"] = True
+    except Exception:
+        pass
+    checks["status"] = "ok" if checks["postgres"] else "degraded"
+    return JSONResponse(content=checks, status_code=200 if checks["postgres"] else 503)
