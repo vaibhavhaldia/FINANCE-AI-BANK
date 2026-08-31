@@ -1,0 +1,29 @@
+[tool.poetry]
+name = "payment-engine"
+version = "0.1.0"
+description = "FinAI Bank — UPI Payment Engine (Module A)"
+authors = ["FinAI Bank <dev@finaibank.internal>"]
+packages = [{ include = "app" }]
+
+[tool.poetry.dependencies]
+python = "^3.11"
+fastapi = "^0.111.0"
+uvicorn = { extras = ["standard"], version = "^0.29.0" }
+confluent-kafka = "^2.4.0"          # Confluent C-based client — not kafka-python
+sqlalchemy = "^2.0.0"               # async ORM
+asyncpg = "^0.29.0"                 # async Postgres driver
+alembic = "^1.13.0"                 # schema migrations
+pydantic = "^2.7.0"
+pydantic-settings = "^2.2.0"        # env var loading via BaseSettings
+lxml = "^5.2.0"                     # ISO 20022 XML parsing
+prometheus-fastapi-instrumentator = "^7.0.0"  # auto /metrics endpoint
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.2.0"
+pytest-asyncio = "^0.23.0"
+httpx = "^0.27.0"                   # async test client for FastAPI
+pytest-cov = "^5.0.0"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
