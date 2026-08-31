@@ -135,10 +135,8 @@ async def apply_transition(
             txn = await apply_transition(session, "TXN-001", "PENDING")
             await session.commit()
     """
-    # 1. Fetch current state
-    result = await session.get(Transaction, txn_ref_id, with_for_update=True)
-    # Note: .get() uses primary key — txn_ref_id is not PK, so use scalar below.
-
+    # 1. Fetch current state with row-level lock (SELECT FOR UPDATE)
+    # with_for_update() prevents concurrent transitions on the same txn_ref_id
     from sqlalchemy import select
     stmt = select(Transaction).where(Transaction.txn_ref_id == txn_ref_id).with_for_update()
     row = await session.execute(stmt)
